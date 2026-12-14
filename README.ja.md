@@ -33,12 +33,12 @@
 - **ルーム**: 自分が作成したルームの一覧、作成、リネーム、削除。
 - **オンライン表示**: 今そのルームにいる人を表示（`sca room who`）。
 - **対話チャット**: ルームに入り、ターミナルでチャット（`sca room join`）。
-- **ブラウザでログイン**: account.lapius7.com（Lapount）の SSO を使う。設定ファイルは不要。
+- **ブラウザでログイン**: id.lapius7.com（Lapount）の SSO を使う。設定ファイルは不要。
 - **鍵を持たない**: CLI は `ANON_KEY` を持たず、専用のリバースプロキシ経由で通信する。
 
 ## 構成
 
-- `cli/`: 本体。ログイン（account.lapius7.com の SSO をブラウザ経由で利用）、ルームの一覧・作成・リネーム、REST API 呼び出し全般を担当。Go 標準ライブラリのみで、依存パッケージはなし。
+- `cli/`: 本体。ログイン（id.lapius7.com の SSO をブラウザ経由で利用）、ルームの一覧・作成・リネーム、REST API 呼び出し全般を担当。Go 標準ライブラリのみで、依存パッケージはなし。
 - `realtime/`: Realtime（オンライン一覧・対話チャット）専用の内部ヘルパー。Supabase Realtime の WebSocket（Presence）プロトコルは公式 Python パッケージ（`supabase` / `realtime`）に頼るため、この部分だけ Python で実装し、Go 側からサブプロセスとして呼び出す。
 
 直接使うのは `cli/` 側のバイナリ（`sca`）だけです。Python 側は `sca room who` / `sca room join` の実行時に裏で自動的に呼ばれます。
@@ -71,7 +71,7 @@ Go が必要です。Go の有無チェック、ビルド、インストール�
 **2. ログイン**
 
 ```sh
-sca login         # ブラウザで account.lapius7.com（Lapount）にログインし、自動的にセッションを取得する
+sca login         # ブラウザで id.lapius7.com（Lapount）にログインし、自動的にセッションを取得する
 ```
 
 これだけで使い始められます。設定ファイルを書く必要はありません。Realtime 機能に必要な Python 環境はインストーラースクリプトが自動で準備します。準備前に初めて `sca room who` / `sca room join` を実行した場合も、その場で自動的にセットアップされます。
@@ -111,9 +111,9 @@ sca version                                         # バージョンを表示
 <details>
 <summary><code>sca login</code> の仕組み</summary>
 
-`sca login` はローカルに一時 HTTP サーバー（OS に選ばせたランダムなポート）を立てます。まず `oauth-connect-token` 関数（action=mint。sca-proxy 経由なので `ANON_KEY` 不要）を呼んで、転送先（`http://127.0.0.1:<port>/callback`）に対応する使い捨てトークンを発行し、`https://account.lapius7.com/oauth/v2/authorize?token=<token>` を有効期限とともにターミナルに表示します。ブラウザは自動で開かないので、クリックまたはコピーして自分で開きます。account.lapius7.com の SSO ハンドオフでログインすると、そのローカルサーバーにトークンが自動的に返ってきます（`gh` / `aws` などの CLI と同じ方式）。`oauth-connect-token` の呼び出しと `/oauth/v2/authorize` へのアクセスは、sca-proxy を経由せず account.lapius7.com / supabase.lapius7.com に直接アクセスします。旧パス `/oauth/authorize` は account.lapius7.com 側で 302 リダイレクトされるので引き続き動きますが、新規のリンクは `/oauth/v2/authorize` で発行します。`/oauth/v2/authorize` は一般的な OAuth 認可エンドポイントの見た目に合わせた専用パスで、`chatapp.lapius7.com`・`post.lapius7.com`・`md.lapius7.com` などの既存サービスも同じ入口（と同じトークン発行の仕組み）を共有しています。実際の転送先 URL は URL に直接出ず、5 分で失効する使い捨てトークンの向こう側にあります。
+`sca login` はローカルに一時 HTTP サーバー（OS に選ばせたランダムなポート）を立てます。まず `oauth-connect-token` 関数（action=mint。sca-proxy 経由なので `ANON_KEY` 不要）を呼んで、転送先（`http://127.0.0.1:<port>/callback`）に対応する使い捨てトークンを発行し、`https://id.lapius7.com/oauth/v2/authorize?token=<token>` を有効期限とともにターミナルに表示します。ブラウザは自動で開かないので、クリックまたはコピーして自分で開きます。id.lapius7.com の SSO ハンドオフでログインすると、そのローカルサーバーにトークンが自動的に返ってきます（`gh` / `aws` などの CLI と同じ方式）。`oauth-connect-token` の呼び出しと `/oauth/v2/authorize` へのアクセスは、sca-proxy を経由せず id.lapius7.com / supabase.lapius7.com に直接アクセスします。旧パス `/oauth/authorize` は id.lapius7.com 側で 302 リダイレクトされるので引き続き動きますが、新規のリンクは `/oauth/v2/authorize` で発行します。`/oauth/v2/authorize` は一般的な OAuth 認可エンドポイントの見た目に合わせた専用パスで、`chatapp.lapius7.com`・`post.lapius7.com`・`md.lapius7.com` などの既存サービスも同じ入口（と同じトークン発行の仕組み）を共有しています。実際の転送先 URL は URL に直接出ず、5 分で失効する使い捨てトークンの向こう側にあります。
 
-ポートを固定（旧実装は `8765` 固定）にしなかったのは、固定ポートだと第三者が事前に同じポートを乗っ取っておき、フィッシングリンクでログインの確認画面だけ踏ませてセッションを奪うことが理論上可能になるためです（この CLI は OSS でポート番号も公開されている）。account.lapius7.com 側は `127.0.0.1` の任意ポートへのハンドオフだけを特例で許可しており（`oauth-connect-token` 関数・`sso-handoff` 関数・`ssoRedirect.ts`）、他ドメインへの緩和は一切行っていません。
+ポートを固定（旧実装は `8765` 固定）にしなかったのは、固定ポートだと第三者が事前に同じポートを乗っ取っておき、フィッシングリンクでログインの確認画面だけ踏ませてセッションを奪うことが理論上可能になるためです（この CLI は OSS でポート番号も公開されている）。id.lapius7.com 側は `127.0.0.1` の任意ポートへのハンドオフだけを特例で許可しており（`oauth-connect-token` 関数・`sso-handoff` 関数・`ssoRedirect.ts`）、他ドメインへの緩和は一切行っていません。
 
 </details>
 
@@ -128,7 +128,7 @@ sca version                                         # バージョンを表示
 - 複数マシンにこのリポジトリをsyncthingで同期している場合、Python venvの場所が既定(`realtime/.venv`)と異なるなら`config.env`に`PYTHON_DIR=...`を追記する
 - プロキシ本体(`web/chatapp.lapius7.com/proxy/`、このリポジトリの外側でVPS上にpm2常駐、nginxが`/api/`パスをこれにproxy_pass)は`net/http/httputil.ReverseProxy`だけで実装したシンプルなリバースプロキシ。REST/Auth/Realtime WebSocketいずれもsupabase.lapius7.comへの単純な中継で、`apikey`ヘッダーを必ず上書きする以外は何もしない。**`apikey`のクエリパラメータ付与は`/realtime/v1/websocket`パスだけに限定すること**(PostgRESTは未知のクエリパラメータを列フィルタとして解釈するため、全パスに付与すると認証成功時にPGRST100エラーで壊れる。この不具合は無効なトークンでのテストでは表面化せず、実トークンで初めて発覚した)
 - `oauth-connect-token`関数(`web/supabase.lapius7.com/volumes/functions/oauth-connect-token/`)は`public.oauth_connect_tokens`テーブル(token/redirect_to/expires_at/used_at、RLS有効・ポリシー無しでservice_role以外アクセス不可)にmint/resolveする使い捨てトークンの発行所。redirect_toの妥当性チェックはmint時にここで行う(`sso-handoff`関数も独立して同じチェックをしており、多層防御になっている)。このSupabaseインスタンスは全Edge Functionに`VERIFY_JWT=true`がグローバル設定されている(関数ごとの個別設定は非対応)ため、呼び出し側は`apikey`とは別に`Authorization: Bearer <ANON_KEY以上の有効なJWT>`も必須。sca-proxyはAuthorizationヘッダーが無い場合だけANON_KEYを補うので、CLIはここでも何も送らなくてよい
-- `/oauth/v2/authorize?token=...`のtokenが不正・期限切れ・使用済みの場合、`account.lapius7.com`は何も知らせずトップページへ移動させるのではなく、理由付きのエラー画面(`InvalidTokenScreen`)を表示する
+- `/oauth/v2/authorize?token=...`のtokenが不正・期限切れ・使用済みの場合、`id.lapius7.com`は何も知らせずトップページへ移動させるのではなく、理由付きのエラー画面(`InvalidTokenScreen`)を表示する
 - 確認画面(`AccountConfirm`)では、resolveで得た`expires_at`を1秒ごとに再計算する`ExpiryCountdown`でトークンの残り有効期限をライブ表示する(resolve自体はその場で使い捨てにするため、この表示は「本来あとどれくらいで無効になる想定だったか」を示すだけで、期限が来ても以降のログイン継続自体はブロックされない)
 - Realtime機能のPython環境は`sca room who`/`join`実行時に自動セットアップされる(`ensurePythonReady`)。インストーラースクリプトもインストール直後に同じ処理を先回りして呼ぶので、通常はユーザーが手動でセットアップを意識する場面は無い(隠しコマンド`sca setup`で手動再実行も可能)。Python側は常にGitHubの`main`ブランチHEADから取得するが、以前は一度取得したら二度と更新しなかった(requirements.txtの有無しか見ていなかった)ため、`sca`本体だけタグ更新しても新しいPythonコードの変更(`/invite`追加等)が反映されない問題があった。ビルドに埋め込まれた`go install`のモジュールバージョン(`runtime/debug.ReadBuildInfo`)とキャッシュ側の記録を突き合わせ、ズレていたら再取得するようにしている
 - `chat.py`の`on_message`は、送られてきたメッセージの`sender_id`が自分のuser_idと一致するかどうかだけで「CLIが送信したものだから表示しない(二重表示防止)」と判定していたが、これだと同じアカウントでブラウザからも送った場合にそのメッセージまで握り潰されてしまうバグがあった。現在はこのCLIセッションが実際に送信した内容だけを内容ベースの送信済みキュー(`ChatSession._pending_own`)で管理し、それ以外は自分のuser_idと一致していても表示する

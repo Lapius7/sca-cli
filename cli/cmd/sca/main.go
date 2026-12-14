@@ -61,7 +61,7 @@ func printUsage() {
 	fmt.Printf("%s %s\n\n", bold("sca"), dim("supabase-chat-app CLIクライアント"))
 
 	printUsageSection("認証", [][2]string{
-		{"sca login", "ブラウザでログインする(account.lapius7.comのSSOを利用)"},
+		{"sca login", "ブラウザでログインする(id.lapius7.comのSSOを利用)"},
 		{"sca login --device", "デバイスコード方式でログインする(SSH越し等、ローカルにブラウザが無い場合)"},
 		{"sca logout", "ローカルのセッションを破棄する"},
 		{"sca whoami", "ログイン中のユーザーの詳細(連携プロバイダ・MFA状態等)を表示する"},
